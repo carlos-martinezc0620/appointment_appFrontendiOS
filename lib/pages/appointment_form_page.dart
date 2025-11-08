@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart'; // ✅ NECESARIO
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -43,21 +44,55 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     });
 
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Cita creada')));
-    Navigator.pop(context);
+
+    // ✅ ALERTA TIPO iOS
+    showCupertinoDialog(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text("Cita guardada"),
+        content: const Text("La cita ha sido agendada exitosamente."),
+        actions: [
+          CupertinoDialogAction(
+            child: const Text("OK"),
+            onPressed: () {
+              Navigator.pop(context); // Cierra el dialogo
+              Navigator.pop(context); // Regresa a la pantalla anterior
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
+    showCupertinoModalPopup(
       context: context,
-      initialDate: _selectedDate ?? DateTime.now(),
-      firstDate: DateTime.now(),
-      lastDate: DateTime(2100),
+      builder: (_) => Container(
+        height: 300,
+        color: Colors.white,
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: CupertinoButton(
+                child: const Text("Listo"),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+            Expanded(
+              child: CupertinoDatePicker(
+                mode: CupertinoDatePickerMode.date,
+                minimumDate: DateTime.now(),
+                initialDateTime: _selectedDate ?? DateTime.now(),
+                onDateTimeChanged: (date) {
+                  setState(() => _selectedDate = date);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
     );
-    if (!mounted) return;
-    if (picked != null) setState(() => _selectedDate = picked);
   }
 
   Future<void> _pickTime() async {
@@ -65,7 +100,6 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       context: context,
       initialTime: _selectedTime ?? TimeOfDay.now(),
     );
-    if (!mounted) return;
     if (picked != null) setState(() => _selectedTime = picked);
   }
 
@@ -86,40 +120,96 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Agendar Cita')),
+      backgroundColor: const Color(0xFFF6FBFF),
+      appBar: AppBar(
+        title: const Text('Agendar Cita'),
+        backgroundColor: const Color(0xFF5AA9E6),
+        centerTitle: true,
+        elevation: 3,
+      ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              TextFormField(
-                controller: _motivoController,
-                decoration: const InputDecoration(labelText: 'Motivo'),
-                validator: (v) => v == null || v.isEmpty ? 'Obligatorio' : null,
+        padding: const EdgeInsets.all(20),
+        child: Card(
+          elevation: 5,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                children: [
+                  const Text(
+                    "Detalles de la cita",
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1B4965),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    controller: _motivoController,
+                    decoration: InputDecoration(
+                      labelText: 'Motivo de la cita',
+                      prefixIcon: const Icon(Icons.edit_calendar_outlined),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    validator: (v) =>
+                        v == null || v.isEmpty ? 'Campo obligatorio' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    onChanged: (v) => _doctorId = v,
+                    decoration: InputDecoration(
+                      labelText: 'ID del Doctor',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    tileColor: Colors.white,
+                    title: Text(getFormattedDate()),
+                    leading: const Icon(
+                      Icons.calendar_today,
+                      color: Color(0xFF5AA9E6),
+                    ),
+                    onTap: _pickDate,
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    tileColor: Colors.white,
+                    title: Text(getFormattedTime()),
+                    leading: const Icon(
+                      Icons.access_time,
+                      color: Color(0xFF5AA9E6),
+                    ),
+                    onTap: _pickTime,
+                  ),
+                  const SizedBox(height: 25),
+                  CupertinoButton.filled(
+                    onPressed: _saveAppointment,
+                    child: const Text('Guardar Cita'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                onChanged: (v) => _doctorId = v,
-                decoration: const InputDecoration(labelText: 'Doctor ID'),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                title: Text(getFormattedDate()),
-                trailing: const Icon(Icons.calendar_today),
-                onTap: _pickDate,
-              ),
-              ListTile(
-                title: Text(getFormattedTime()),
-                trailing: const Icon(Icons.access_time),
-                onTap: _pickTime,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _saveAppointment,
-                child: const Text('Guardar'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
